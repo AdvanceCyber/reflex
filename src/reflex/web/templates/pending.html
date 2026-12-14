@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Reflex: pending approvals{% endblock %}
+{% block content %}
+<h1>Pending approvals</h1>
+{% if rows %}
+<table>
+<thead>
+<tr><th>Source IP</th><th>Agent</th><th>Rule</th><th>Level</th><th>Alerts in incident</th><th>Deadline</th><th></th></tr>
+</thead>
+<tbody>
+{% for row in rows %}
+<tr>
+<td>{{ row.srcip }}</td>
+<td>{{ row.agent_name | untrusted(64) }} ({{ row.agent_id }})</td>
+<td>{{ row.rule_id }}</td>
+<td>{{ row.rule_level }}</td>
+<td>{{ row.alert_count }}</td>
+<td><time class="countdown" datetime="{{ row.deadline | datetime_attr }}">{{ row.deadline | utc }}</time></td>
+<td><a href="/incidents/{{ row.incident_id }}">Open</a></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>No pending approvals.</p>
+{% endif %}
+{% endblock %}

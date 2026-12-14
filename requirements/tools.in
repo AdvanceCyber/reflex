@@ -1,0 +1,5 @@
+# Python-installed CI tools (spec sections 2.3 and 10.6). semgrep, gitleaks,
+# trivy and syft run from their official Docker images, pinned by digest in the
+# "#image" header lines of requirements/tools.txt.
+pip-tools>=7.4.1
+pip-audit>=2.7.3

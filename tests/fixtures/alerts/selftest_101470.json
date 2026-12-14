@@ -1,0 +1,33 @@
+{
+  "timestamp": "2026-12-13T15:10:09.860+0000",
+  "rule": {
+    "level": 10,
+    "description": "Reflex self-test marker from reflex-test-01 (srcip 198.51.100.23)",
+    "id": "101470",
+    "firedtimes": 1,
+    "mail": false,
+    "groups": [
+      "reflex",
+      "reflex_selftest"
+    ]
+  },
+  "agent": {
+    "id": "013",
+    "name": "reflex-test-01",
+    "ip": "10.247.73.2"
+  },
+  "manager": {
+    "name": "wazuh.manager"
+  },
+  "id": "1797174609.2253669",
+  "full_log": "reflex-selftest: marker srcip=198.51.100.23 nonce=5f0c2a9e1b7d4c3a",
+  "decoder": {
+    "parent": "reflex-selftest",
+    "name": "reflex-selftest"
+  },
+  "data": {
+    "srcip": "198.51.100.23",
+    "extra_data": "5f0c2a9e1b7d4c3a"
+  },
+  "location": "(reflex-test-01) any->/var/log/reflex-selftest.log"
+}

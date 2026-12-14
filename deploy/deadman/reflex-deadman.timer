@@ -1,0 +1,12 @@
+# /etc/systemd/system/reflex-deadman.timer on the dead-man host — erratum E-04
+[Unit]
+Description=Run the Reflex dead-man check every 5 min
+
+[Timer]
+OnBootSec=300
+OnUnitActiveSec=300
+AccuracySec=15
+Unit=reflex-deadman.service
+
+[Install]
+WantedBy=timers.target

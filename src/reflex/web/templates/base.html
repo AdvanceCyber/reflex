@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Reflex{% endblock %}</title>
+<link rel="stylesheet" href="/static/reflex.css">
+<script src="/static/countdown.js" defer></script>
+</head>
+<body>
+{% if principal %}
+<header>
+<span class="brand">Reflex</span>
+<nav>
+<a href="/pending">Pending</a>
+{% if principal.is_operator %}<a href="/ledger">Ledger</a>{% endif %}
+<span class="who">{{ principal.username }}</span>
+<form method="post" action="/logout" class="inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button type="submit">Sign out</button>
+</form>
+</nav>
+</header>
+{% endif %}
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

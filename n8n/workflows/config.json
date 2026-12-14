@@ -1,0 +1,7 @@
+{
+  "test_agent_id": "013",
+  "reflex_base_url": "http://100.64.0.10:8470",
+  "wazuh_base_url": "https://wazuh.manager:55000",
+  "estate_ips": ["203.0.113.40", "203.0.113.20", "203.0.113.10", "203.0.113.30"],
+  "wazuh_logout": true
+}

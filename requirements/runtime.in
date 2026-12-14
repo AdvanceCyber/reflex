@@ -1,0 +1,21 @@
+# Runtime dependencies (spec section 2.3). Minimums are the architect's; the
+# lock (runtime.txt) takes the newest release at or above each minimum.
+# Compile: uv pip compile --universal --python-version 3.12 --generate-hashes (pip-compile --generate-hashes --allow-unsafe equivalent)
+fastapi>=0.115.12
+uvicorn>=0.34.0
+pydantic>=2.11.3
+psycopg>=3.2.6
+psycopg-binary>=3.2.6
+psycopg-pool>=3.2.6
+alembic>=1.15.2
+SQLAlchemy>=2.0.40
+Jinja2>=3.1.6
+PyJWT>=2.10.1
+httpx>=0.28.1
+argon2-cffi>=23.1.0
+rfc8785>=0.1.4
+python-multipart>=0.0.20
+jsonschema>=4.23.0
+# Build backend for `pip install --no-deps --no-build-isolation .` in the image
+# (deploy/docker/Dockerfile), so the package build also uses a hashed pin.
+setuptools>=80

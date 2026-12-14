@@ -1,0 +1,24 @@
+/* Reflex operator pages (spec 5.10.2): local stylesheet only, no external assets. */
+:root { color-scheme: light; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #0f172a; background: #f8fafc; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 1rem; background: #1e293b; color: #f8fafc; }
+header a { color: #bfdbfe; margin-right: 1rem; }
+.brand { font-weight: 700; }
+.who { margin-right: 1rem; }
+main { padding: 1rem; max-width: 72rem; }
+table { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1.5rem; }
+th, td { border: 1px solid #cbd5e1; padding: 0.3rem 0.5rem; text-align: left; vertical-align: top; }
+th { background: #e2e8f0; }
+pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 0.85rem; }
+.mono { font-family: ui-monospace, monospace; word-break: break-all; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+dl.facts dt { font-weight: 600; }
+dl.facts dd { margin: 0; }
+section.proposal { border: 1px solid #94a3b8; padding: 0.5rem 1rem; margin-bottom: 1rem; background: #fff; }
+.action { font-weight: 700; }
+.warn { color: #b45309; font-weight: 600; }
+form.inline { display: inline; }
+form.login { display: grid; gap: 0.5rem; max-width: 20rem; margin: 3rem auto; }
+button { padding: 0.3rem 0.9rem; cursor: pointer; }
+button.approve { background: #3b82f6; color: #fff; border: 1px solid #1d4ed8; }
+button.deny, button.rollback { background: #fff; border: 1px solid #b91c1c; color: #b91c1c; }

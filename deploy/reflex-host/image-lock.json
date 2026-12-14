@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "note": "Base image digests resolved at WP-01 (spec 2.4) with `docker buildx imagetools inspect <ref>` (multi-arch index digests). deploy/reflex-host/deploy.sh copies this file to /opt/reflex/image-lock.json and fills image and image_id for the image it builds; scripts/test-agent/setup.sh records the test-agent image ID the same way.",
+  "resolved_on": "2026-12-13",
+  "image": null,
+  "image_id": null,
+  "digests": {
+    "python": {
+      "ref": "python:3.12-slim-trixie",
+      "digest": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+    },
+    "postgres": {
+      "ref": "postgres:16",
+      "digest": "sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a"
+    },
+    "wazuh_agent": {
+      "ref": "wazuh/wazuh-agent:4.14.11",
+      "digest": "sha256:24b5a0e2352e993ef2ef928c43964625dae12a3a39521feaefbffee419955554"
+    },
+    "n8n": {
+      "ref": "n8nio/n8n:2.20.9",
+      "digest": "sha256:fe36dc659e17c046255eb56ef65e7776eb7d13e4ca83a76bef137effa090972d"
+    }
+  }
+}

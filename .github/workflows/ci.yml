@@ -1,0 +1,133 @@
+# Reflex CI (spec 10.6, 13.2) [REQ-SEC-011, REQ-SEC-013, REQ-CISO-029].
+# Every action is pinned by commit SHA (checked by scripts/ci/check-digests.py);
+# the tag each SHA was resolved from is in the trailing comment.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates-and-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      REFLEX_CI_ARTIFACTS: ${{ github.workspace }}/build/ci
+    steps:
+      # The hosted runner has ~14 GB free; two image builds plus Trivy's image
+      # export filled it in step 10 ("No space left on device"). Drop preinstalled
+      # toolchains this job never uses. Plain rm, so no extra third-party action.
+      - name: Free runner disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift \
+            /usr/local/share/powershell /usr/local/share/chromium /usr/lib/jvm
+          docker image prune --all --force > /dev/null
+          df -h /
+
+      - name: Check out (full history for gitleaks)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 3.10 is the Wazuh manager's interpreter: tests/integration_script runs
+      # custom-reflex.py under python3.10 (spec 13.2, AT-055 L); 3.12 (last) is the default.
+      - name: Set up Python 3.10 and 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: |
+            3.10
+            3.12
+
+      - name: Install Python CI tools (hash-locked)
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/ci-tools"
+          "$RUNNER_TEMP/ci-tools/bin/pip" install --disable-pip-version-check --require-hashes \
+            -r requirements/tools.txt
+          echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
+
+      # The tests shell out to shellcheck and `docker compose config`. ubuntu-24.04
+      # ships shellcheck 0.9 (extra SC2015/SC2317 info findings on indirect calls) and
+      # an older Compose that refuses a missing absolute env_file under
+      # --no-env-resolution and reports only the first unset image variable. Pin the
+      # versions the suite is written against, checked by SHA-256.
+      - name: Install pinned shellcheck 0.11.0 and Docker Compose v5.7.1
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o sc.tar.xz \
+            https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  sc.tar.xz" | sha256sum -c -
+          tar -xJf sc.tar.xz
+          sudo install -m 0755 shellcheck-v0.11.0/shellcheck /usr/local/bin/shellcheck
+          curl -fsSL -o docker-compose \
+            https://github.com/docker/compose/releases/download/v5.7.1/docker-compose-linux-x86_64
+          echo "af426722a8af5de812fcee30cc1c39f0639f5f723cbadefb25e5d4db054064cf  docker-compose" | sha256sum -c -
+          # The per-user plugin directory wins over the system copies.
+          install -D -m 0755 docker-compose "$HOME/.docker/cli-plugins/docker-compose"
+          hash -r
+          shellcheck --version | sed -n 2p
+          docker compose version
+
+      - name: Pull gate-tool images (digests from requirements/tools.txt)
+        run: |
+          set -euo pipefail
+          # semgrep, gitleaks, trivy and syft run from these images inside run-all.sh.
+          grep '^#image ' requirements/tools.txt | while read -r _ name version ref; do
+            echo "pull $name $version"
+            docker pull --quiet "$ref"
+          done
+
+      - name: Install project dependencies (hash-locked) into .venv
+        run: |
+          python3.12 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check --no-deps --require-hashes \
+            -r requirements/runtime.txt -r requirements/dev.txt
+          .venv/bin/pip install --disable-pip-version-check --no-deps --no-build-isolation -e .
+
+      - name: Build the Reflex image
+        run: docker build -f deploy/docker/Dockerfile -t "reflex:ci-${GITHUB_SHA}" .
+
+      # Erratum E-02: db runs the derived image (FROM the pinned postgres:16 digest),
+      # so that is the image the scan and SBOM gates cover.
+      - name: Build the derived PostgreSQL image
+        run: docker build -f deploy/postgres/Dockerfile -t "reflex-postgres:ci-${GITHUB_SHA}" .
+
+      - name: Pull pinned third-party images
+        run: |
+          # The base digest, for the testcontainers database of the L suite.
+          pg="postgres@$(python3 -I -c 'import json; print(json.load(open("deploy/reflex-host/image-lock.json"))["digests"]["postgres"]["digest"])')"
+          docker pull "$pg"
+
+      - name: Gates, image scans, SBOMs and the L suite
+        env:
+          THROUGH: ${{ github.ref != 'refs/heads/main' && vars.REFLEX_CI_THROUGH || '' }}
+          REFLEX_TEST_IMAGE: reflex:ci-${{ github.sha }}
+          REFLEX_TEST_PG_IMAGE: reflex-postgres:ci-${{ github.sha }}
+        run: |
+          args=(--image "reflex:ci-${GITHUB_SHA}" --image "reflex-postgres:ci-${GITHUB_SHA}")
+          if [ -n "$THROUGH" ]; then args+=(--through "$THROUGH"); fi
+          df -h /
+          scripts/ci/run-all.sh "${args[@]}"
+
+      - name: Disk usage after the gates
+        if: always()
+        run: df -h /
+
+      - name: Upload SBOMs and scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reflex-ci-artifacts-${{ github.sha }}
+          path: build/ci/
+          if-no-files-found: warn
+          retention-days: 90

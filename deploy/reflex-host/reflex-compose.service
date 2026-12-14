@@ -1,0 +1,19 @@
+[Unit]
+Description=Reflex compose stack
+Requires=docker.service
+Wants=network-online.target netbird.service
+After=network-online.target docker.service netbird.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/reflex
+TimeoutStartSec=300
+EnvironmentFile=/etc/reflex/site.env
+ExecStartPre=/usr/local/sbin/reflex-wait-mesh.sh ${REFLEX_MESH_IP} ${REFLEX_MESH_IF} 120
+ExecStartPre=/usr/local/sbin/reflex-netfilter.sh apply
+ExecStart=/usr/local/sbin/reflex-compose-up.sh
+ExecStop=/usr/bin/docker compose -p reflex -f /opt/reflex/compose.yaml stop
+
+[Install]
+WantedBy=multi-user.target

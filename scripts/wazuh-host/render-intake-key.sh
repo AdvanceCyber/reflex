@@ -1,0 +1,1 @@
+../../deploy/wazuh-host/render-intake-key.sh

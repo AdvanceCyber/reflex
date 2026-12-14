@@ -1,0 +1,23 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.claude/settings.local.json
+completeness-report-*.json
+.conductor-cache/
+conductor-last-status.txt
+out/
+# Preflight outputs (spec Appendix C): only network-facts.json is committed (spec 10.2).
+!scripts/preflight/out/
+scripts/preflight/out/*
+!scripts/preflight/out/network-facts.json

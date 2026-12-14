@@ -1,0 +1,22 @@
+<!--
+  Reflex decoders (spec 8.6 self-test, 12.7 anchor) [REQ-WAZ-007, REQ-TEST-003, REQ-CISO-022].
+  Installed on the Wazuh host as /var/ossec/etc/decoders/reflex_decoders.xml (persistent mount, P-02.1).
+  Both markers are written without a syslog header, so the whole line is the decoded log.
+-->
+<decoder name="reflex-selftest">
+  <prematch>^reflex-selftest: marker </prematch>
+</decoder>
+
+<decoder name="reflex-selftest-fields">
+  <parent>reflex-selftest</parent>
+  <!-- after_parent, not the spec text's after_prematch: 4.14.11 rejects after_prematch on a child
+       decoder that has no prematch of its own (analysisd -t error 2120, local logtest, WP-19). -->
+  <regex offset="after_parent">^srcip=(\S+) nonce=(\S+)$</regex>
+  <order>srcip, extra_data</order>
+</decoder>
+
+<decoder name="reflex-anchor">
+  <prematch>^reflex-anchor seq=</prematch>
+  <regex type="pcre2" offset="after_prematch">^(\d+) hash=([0-9a-f]{64}) at=(\S+)$</regex>
+  <order>extra_data, id, url</order>
+</decoder>

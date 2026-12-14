@@ -1,0 +1,57 @@
+{
+  "timestamp": "2026-12-13T15:12:41.204+0000",
+  "rule": {
+    "level": 10,
+    "description": "sshd: brute force trying to get access to the system. Non existent user.",
+    "id": "5763",
+    "mitre": {
+      "id": [
+        "T1110"
+      ],
+      "tactic": [
+        "Credential Access"
+      ],
+      "technique": [
+        "Brute Force"
+      ]
+    },
+    "frequency": 8,
+    "firedtimes": 3,
+    "mail": false,
+    "groups": [
+      "syslog",
+      "sshd",
+      "authentication_failures"
+    ],
+    "pci_dss": [
+      "11.4",
+      "10.2.4",
+      "10.2.5"
+    ]
+  },
+  "agent": {
+    "id": "011",
+    "name": "web-01",
+    "ip": "192.0.2.11"
+  },
+  "manager": {
+    "name": "wazuh.manager"
+  },
+  "id": "1797174761.2261044",
+  "full_log": "Dec 13 15:12:40 web-01 sshd[41022]: Invalid user admin from 203.0.113.77 port 52144",
+  "predecoder": {
+    "program_name": "sshd",
+    "timestamp": "Dec 13 15:12:40",
+    "hostname": "web-01"
+  },
+  "decoder": {
+    "parent": "sshd",
+    "name": "sshd"
+  },
+  "data": {
+    "srcip": "203.0.113.77",
+    "srcuser": "admin",
+    "srcport": "52144"
+  },
+  "location": "/var/log/secure"
+}

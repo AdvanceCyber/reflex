@@ -1,0 +1,18 @@
+[
+  {
+    "tool": "trivy",
+    "id": "image:sha256:fe36dc659e17c046255eb56ef65e7776eb7d13e4ca83a76bef137effa090972d",
+    "reason": "PRD R-002 (accepted 2026-12-12) and D-016 (build on n8n 2.20.9, upgrade separately). Scope: only the pinned image n8nio/n8n:2.20.9@sha256:fe36dc659e17c046255eb56ef65e7776eb7d13e4ca83a76bef137effa090972d (deploy/reflex-host/image-lock.json), the n8n already running on the Wazuh host that Reflex uses as is (spec 7.1); no other image or digest. Covers the fixable HIGH and CRITICAL Trivy findings in that digest recorded in docs/evidence/phase-1/L/AT-023-part3-20261213T233509Z.txt (360 findings, 255 IDs, including CVE-2026-65015, -65016, -65591, -65592, -65595, -65597 and -65598 fixed on the R-002 line 2.29.8/2.30.1). Compensating controls per R-002: the n8n editor is bound to 127.0.0.1:5678 and unreachable from the mesh and the internet; only /webhook/reflex-p1-act and /webhook/reflex-p1-rollback are proxied by the mesh-only 8471 listener, from the Reflex host only (spec 7.8); no customer has an n8n account. The n8n upgrade is a separate tracked task (D-016); this waiver ends with it or at expires, whichever is first. Approver: the operator (2026-12-14).",
+    "expires": "2027-03-14",
+    "signed_off_by": "the operator",
+    "signed_off_on": "2026-12-14"
+  },
+  {
+    "tool": "trivy",
+    "id": "DS-0002",
+    "reason": "Trivy misconfiguration DS-0002 (image runs as root) for deploy/test-agent/Dockerfile only. Spec 8.1 prescribes USER root for the test agent: the Wazuh agent daemons start as root and wazuh-execd runs reflex-fw as root to change iptables inside the container's own network namespace. Compensating controls: cap_add NET_ADMIN only, no-new-privileges, no host network, test agent only (never a production agent). The Reflex app image (USER 10001) and the derived postgres image (USER 999, erratum E-02) stay non-root and are asserted by tests/deploy. Approver: the operator, 2026-12-14; decision card 2026-12-14.",
+    "expires": "2027-06-14",
+    "signed_off_by": "the operator",
+    "signed_off_on": "2026-12-14"
+  }
+]

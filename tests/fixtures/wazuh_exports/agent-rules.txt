@@ -1,0 +1,4 @@
+-N REFLEX-DROP
+-A REFLEX-DROP -s 8.8.4.4/32 -m comment --comment "reflex:6a4c2a1e-1b2c-4d3e-8f40-5a6b7c8d9e0f:exp=1797300000" -j DROP
+-N REFLEX-DROP6
+-A REFLEX-DROP6 -s 2606:4700:4700::1001/128 -m comment --comment "reflex:6a4c2a1e-1b2c-4d3e-8f40-5a6b7c8d9e0f:exp=1797300000" -j DROP

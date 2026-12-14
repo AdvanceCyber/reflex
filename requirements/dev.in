@@ -1,0 +1,9 @@
+# Test dependencies (spec section 2.3); constrained by the runtime lock.
+-c runtime.txt
+pytest>=8.3.5
+respx>=0.22.0
+testcontainers[postgres]>=4.8.2
+cryptography>=44.0.2
+pytest-cov>=6.1.1
+coverage>=7.8.0
+ruff>=0.15.12

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Reflex: run {{ run.id }}{% endblock %}
+{% block content %}
+<h1>Run {{ run.id }}</h1>
+<dl class="facts">
+<dt>State</dt><dd>{{ run.state }}</dd>
+<dt>State reason</dt><dd>{{ run.state_reason or "none" }}</dd>
+<dt>Incident</dt><dd><a href="/incidents/{{ run.incident_id }}">{{ run.incident_id }}</a></dd>
+{% for name, text in snapshot %}
+<dt>Action {{ name }}</dt><dd>{{ text }}</dd>
+{% endfor %}
+<dt>Action digest</dt><dd class="mono">{{ digest }}</dd>
+{% if run.approval_status == pending %}
+<dt>Deadline</dt><dd><time class="countdown" datetime="{{ run.deadline | datetime_attr }}">{{ run.deadline | utc }}</time></dd>
+{% endif %}
+<dt>Dispatched</dt><dd>{{ run.dispatched_at | utc or "not dispatched" }}</dd>
+<dt>Block started</dt><dd>{{ run.block_started_at | utc or "none" }}</dd>
+<dt>Block expires</dt><dd>{{ run.block_expires_at | utc or "none" }}</dd>
+<dt>Affected agents</dt><dd>{{ run.affected_agents | join(", ") or "none" }}</dd>
+<dt>Failed agents</dt><dd>{{ run.failed_agents | join(", ") or "none" }}</dd>
+<dt>Rollback attempts</dt><dd>{{ run.rollback_attempts }} (cycle {{ run.rollback_cycle }})</dd>
+<dt>Next rollback attempt</dt><dd>{{ run.rollback_next_attempt_at | utc or "none" }}</dd>
+</dl>
+{% if may_roll_back %}
+<form method="post" action="/runs/{{ run.id }}/rollback">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button type="submit" class="rollback">Roll back</button>
+</form>
+{% endif %}
+
+<h2>State history</h2>
+<table>
+<thead>
+<tr><th>Seq</th><th>Occurred</th><th>Event</th><th>Actor</th><th>Payload</th></tr>
+</thead>
+<tbody>
+{% for row in history %}
+<tr>
+<td>{{ row.seq }}</td>
+<td>{{ row.occurred_at | utc }}</td>
+<td>{{ row.event_type }}</td>
+<td>{{ row.actor_type }} {{ row.actor_id }}</td>
+<td><pre>{{ row.payload | pretty }}</pre></td>
+</tr>
+{% else %}
+<tr><td colspan="5">No ledger entries for this run.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

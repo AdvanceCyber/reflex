@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-12-13T15:16:12.777+0000",
+  "rule": {
+    "level": 10,
+    "description": "Multiple web server 400 error codes from same source ip.",
+    "id": "31151",
+    "firedtimes": 1,
+    "mail": false,
+    "groups": [
+      "web",
+      "accesslog",
+      "web_scan",
+      "recon"
+    ]
+  },
+  "agent": {
+    "id": "011",
+    "name": "web-01",
+    "ip": "192.0.2.11"
+  },
+  "manager": {
+    "name": "wazuh.manager"
+  },
+  "id": "1797174972.2266002",
+  "full_log": "host.example - - [13/Dec/2026:15:16:12 +0000] \"GET /wp-login.php HTTP/1.1\" 400 157",
+  "decoder": {
+    "name": "web-accesslog"
+  },
+  "data": {
+    "srcip": "host.example",
+    "protocol": "GET",
+    "url": "/wp-login.php",
+    "id": "400"
+  },
+  "location": "/var/log/nginx/access.log"
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "name": "reflex-wazuh-to-reflex-8470",
+    "description": "Reflex: Wazuh/n8n host -> Reflex host tcp/8470 intake, claim, callback (spec 1.6, REQ-NET-002)",
+    "enabled": true,
+    "rules": [
+      {
+        "name": "reflex-wazuh-to-reflex-8470",
+        "description": "Wazuh/n8n host group -> Reflex host group tcp/8470, one-way",
+        "enabled": true,
+        "action": "accept",
+        "bidirectional": false,
+        "protocol": "tcp",
+        "ports": [
+          "8470"
+        ],
+        "sources": [
+          "<group id of the Wazuh/n8n host>"
+        ],
+        "destinations": [
+          "<group id of the Reflex host>"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "reflex-reflex-to-wazuh-8471",
+    "description": "Reflex: Reflex host -> Wazuh/n8n host tcp/8471 dispatch to the nginx listener (spec 1.6, REQ-NET-002)",
+    "enabled": true,
+    "rules": [
+      {
+        "name": "reflex-reflex-to-wazuh-8471",
+        "description": "Reflex host group -> Wazuh/n8n host group tcp/8471, one-way",
+        "enabled": true,
+        "action": "accept",
+        "bidirectional": false,
+        "protocol": "tcp",
+        "ports": [
+          "8471"
+        ],
+        "sources": [
+          "<group id of the Reflex host>"
+        ],
+        "destinations": [
+          "<group id of the Wazuh/n8n host>"
+        ]
+      }
+    ]
+  }
+]

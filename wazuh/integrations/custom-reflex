@@ -1,0 +1,4 @@
+#!/bin/sh
+# custom-reflex: run custom-reflex.py with the manager's bundled Python (path confirmed by P-02).
+WAZUH_PATH=/var/ossec
+exec "${WAZUH_PATH}/framework/python/bin/python3" -I "${WAZUH_PATH}/integrations/custom-reflex.py" "$@"

@@ -1,0 +1,18 @@
+[
+  {"name": "positive: marker from a whitelisted (estate) source",
+   "location": "(reflex-test-01) any->/var/log/reflex-selftest.log",
+   "log": "reflex-selftest: marker srcip=203.0.113.10 nonce=5b0f3c2e-8f1d-4f7a-9c2b-1d6e4a7b8c90",
+   "expect_rule": "101470", "expect_level": 10},
+  {"name": "positive: marker from a non-whitelisted source",
+   "location": "(reflex-test-01) any->/var/log/reflex-selftest.log",
+   "log": "reflex-selftest: marker srcip=203.0.113.10 nonce=0c7d9e1f-2a3b-4c5d-8e6f-7a8b9c0d1e2f",
+   "expect_rule": "101470", "expect_level": 10},
+  {"name": "negative: same marker from another agent",
+   "location": "(other-agent) any->/var/log/reflex-selftest.log",
+   "log": "reflex-selftest: marker srcip=203.0.113.10 nonce=0c7d9e1f-2a3b-4c5d-8e6f-7a8b9c0d1e2f",
+   "expect_rule": null, "expect_level": null},
+  {"name": "negative: same marker in another file of the test agent",
+   "location": "(reflex-test-01) any->/var/log/messages",
+   "log": "reflex-selftest: marker srcip=203.0.113.10 nonce=0c7d9e1f-2a3b-4c5d-8e6f-7a8b9c0d1e2f",
+   "expect_rule": null, "expect_level": null}
+]

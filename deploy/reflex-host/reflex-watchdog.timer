@@ -1,0 +1,12 @@
+# /etc/systemd/system/reflex-watchdog.timer — erratum E-04 (WP-29)
+[Unit]
+Description=Run the Reflex uptime watchdog every 60 s
+
+[Timer]
+OnBootSec=120
+OnUnitActiveSec=60
+AccuracySec=5
+Unit=reflex-watchdog.service
+
+[Install]
+WantedBy=timers.target

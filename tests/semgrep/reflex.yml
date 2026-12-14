@@ -1,0 +1,93 @@
+# Reflex project Semgrep rules (spec 10.6). Run by scripts/ci/run-all.sh:
+#   semgrep --config p/python --config tests/semgrep/reflex.yml --severity ERROR --error
+rules:
+  - id: reflex-no-unescaped
+    # Spec 5.10.2 [REQ-CISO-001, REQ-CISO-002, REQ-CISO-011]: templates never use
+    # the `safe` filter, `Markup(` or `autoescape false`.
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Unescaped output: templates must not use the `safe` filter, `Markup(` or
+      `autoescape false` (spec 5.10.2).
+    paths:
+      include:
+        - "*.html"
+        - "*.jinja"
+        - "*.j2"
+    pattern-either:
+      - pattern-regex: '\|\s*safe\b'
+      - pattern-regex: '\bMarkup\s*\('
+      - pattern-regex: '\{%-?\s*autoescape\s+(false|False)\b'
+
+  - id: reflex-no-unescaped-python
+    # Same rule for Python code: no Markup() wrapping and no Jinja2 Environment
+    # with autoescape turned off.
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Unescaped output: no Markup() and no Jinja2 Environment without autoescape
+      (spec 5.10.2).
+    pattern-either:
+      - pattern: markupsafe.Markup(...)
+      - pattern: jinja2.Markup(...)
+      - pattern: jinja2.Environment(..., autoescape=False, ...)
+      - pattern: jinja2.Template(...)
+
+  - id: reflex-no-shell-true
+    # REQ-SEC-012: no shell execution.
+    languages: [python]
+    severity: ERROR
+    message: subprocess call with shell=True (REQ-SEC-012).
+    pattern-either:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+
+  - id: reflex-no-follow-redirects
+    # REQ-SEC-016: every httpx client sets follow_redirects=False explicitly.
+    languages: [python]
+    severity: ERROR
+    message: httpx client or request without follow_redirects=False (REQ-SEC-016).
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: httpx.Client(...)
+              - pattern: httpx.AsyncClient(...)
+          - pattern-not: httpx.Client(..., follow_redirects=False, ...)
+          - pattern-not: httpx.AsyncClient(..., follow_redirects=False, ...)
+      - pattern: httpx.$METHOD(..., follow_redirects=True, ...)
+      - pattern: $CLIENT.$METHOD(..., follow_redirects=True, ...)
+
+  - id: reflex-no-fstring-sql
+    # REQ-SEC-012: all SQL uses bound parameters; never string formatting.
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL built with an f-string, % or .format() and passed to execute
+      (REQ-SEC-012). Use bound parameters or psycopg.sql.
+    pattern-either:
+      - pattern: $C.execute(f"...", ...)
+      - pattern: $C.execute("..." % $X, ...)
+      - pattern: $C.execute("...".format(...), ...)
+      - pattern: $C.execute("..." + $X, ...)
+      - pattern: $C.executemany(f"...", ...)
+      - pattern: $C.executemany("..." % $X, ...)
+      - pattern: $C.executemany("...".format(...), ...)
+      - pattern: op.execute(f"...", ...)
+      - pattern: op.execute("..." % $X, ...)
+      - pattern: op.execute("...".format(...), ...)
+
+  - id: reflex-no-eval
+    # REQ-SEC-012: no dynamic code execution or unsafe deserialisation.
+    languages: [python]
+    severity: ERROR
+    message: eval, exec, pickle.loads or yaml.load without SafeLoader (REQ-SEC-012).
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - patterns:
+          - pattern: yaml.load(...)
+          - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)

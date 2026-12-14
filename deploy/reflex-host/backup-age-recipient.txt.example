@@ -1,0 +1,10 @@
+# age recipient for the encrypted reflex-backup dumps (spec 2.4, 12.3) [REQ-CISO-037].
+# Copy to /etc/reflex/backup-age-recipient.txt and replace the comment below with
+# exactly one public key line from `age-keygen` (age1...). deploy/reflex-host/deploy.sh
+# refuses to build until that file holds exactly one age1 recipient line, installs it
+# as /opt/reflex/backup-age-recipient.txt, and Compose mounts it read-only into the
+# backup service as /app/backup-age-recipient.txt, read with `age -R`.
+# Keep the matching private key out of this host: store it in the vault folder
+# REFLEX_VAULT_RESTORE_PATH as REFLEX_BACKUP_AGE_PRIVATE_KEY; only the restore test
+# fetches it (11.2, 12.3).
+# age1<your public key here>

@@ -1,0 +1,4 @@
+<localfile>
+  <log_format>syslog</log_format>
+  <location>/var/log/reflex/anchor.log</location>
+</localfile>

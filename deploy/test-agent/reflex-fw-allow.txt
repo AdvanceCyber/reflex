@@ -1,0 +1,8 @@
+# reflex-fw estate allowlist (spec 8.1, Appendix A A-26): reflex-fw refuses to block any address in
+# these CIDRs even if asked. One CIDR per line, `#` comments. Non-global ranges (the mesh included)
+# are refused anyway by the global-unicast rule.
+#
+# Site configuration: list the public addresses of your own servers (the Reflex host, the Wazuh
+# manager, the n8n host, your mail and web servers) before you build the test agent image.
+# Example (a documentation address; replace it):
+# 192.0.2.10/32     # reflex host

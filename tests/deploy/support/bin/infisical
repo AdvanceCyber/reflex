@@ -1,0 +1,83 @@
+#!/usr/local/bin/python3 -I
+"""Fake Infisical CLI for tests/deploy (runs inside the test container only).
+
+Records every invocation (argv and the Infisical-related environment) as one
+JSON line in /out/calls.jsonl, then behaves like the subset of the real CLI
+that deploy/common/infisical-access.sh uses:
+
+* ``login --method=universal-auth --domain <url> --plain --silent``: prints a
+  fake token when the client ID and secret are in the environment;
+* ``secrets get <NAME> --projectId <id> --env prod --path <path> --domain <url>
+  --plain --silent``: prints /scenario/values/<path with / as %>/<NAME>, or
+  fails like the real CLI ("secret not found") when that file is absent.
+
+Values are test-generated fakes; nothing here touches a network.
+"""
+
+import json
+import os
+import secrets
+import sys
+from pathlib import Path
+
+ENV_KEYS = ("INFISICAL_API_URL", "INFISICAL_PROJECT_ID", "INFISICAL_UNIVERSAL_AUTH_CLIENT_ID")
+
+
+def option(args, name):
+    for i, a in enumerate(args):
+        if a == name and i + 1 < len(args):
+            return args[i + 1]
+        if a.startswith(name + "="):
+            return a.split("=", 1)[1]
+    return None
+
+
+def main():
+    args = sys.argv[1:]
+    record = {
+        "argv": args,
+        "env": {k: os.environ.get(k) for k in ENV_KEYS},
+        "has_token": bool(os.environ.get("INFISICAL_TOKEN")),
+        "token": os.environ.get("INFISICAL_TOKEN"),
+        "has_client_secret": "INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET" in os.environ,
+        "client_secret": os.environ.get("INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET"),
+    }
+    with open("/out/calls.jsonl", "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record) + "\n")
+
+    if args[:1] == ["login"]:
+        if "--method=universal-auth" not in args or not option(args, "--domain"):
+            print("error: unsupported login form", file=sys.stderr)
+            return 2
+        if not (os.environ.get("INFISICAL_UNIVERSAL_AUTH_CLIENT_ID")
+                and os.environ.get("INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET")):
+            print("error: universal auth client id/secret not set", file=sys.stderr)
+            return 1
+        if Path("/scenario/login-fails").exists():
+            print("error: invalid client credentials", file=sys.stderr)
+            return 1
+        token = "fake-token-" + secrets.token_hex(8)
+        Path("/out/token").write_text(token, encoding="utf-8")
+        print(token)
+        return 0
+
+    if args[:2] == ["secrets", "get"] and len(args) >= 3:
+        if not os.environ.get("INFISICAL_TOKEN"):
+            print("error: not logged in", file=sys.stderr)
+            return 1
+        name, path = args[2], option(args, "--path")
+        if path is None or option(args, "--env") != "prod":
+            print("error: --path and --env prod required by this fake", file=sys.stderr)
+            return 2
+        value = Path("/scenario/values") / path.replace("/", "%") / name
+        if not value.is_file():
+            print(f"error: secret {name} not found in {path}", file=sys.stderr)
+            return 1
+        sys.stdout.write(value.read_text(encoding="utf-8"))
+        return 0
+
+    print("error: unsupported command for this fake: " + " ".join(args[:2]), file=sys.stderr)
+    return 2
+
+
+sys.exit(main())

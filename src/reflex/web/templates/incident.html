@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Reflex: incident {{ incident.id }}{% endblock %}
+{% block content %}
+<h1>Incident {{ incident.id }}</h1>
+<dl class="facts">
+<dt>Status</dt><dd>{{ incident.status }}{% if incident.close_reason %} ({{ incident.close_reason }}){% endif %}</dd>
+<dt>Group key</dt><dd>{{ incident.group_key_type }}: {% if incident.group_key_type == "srcip" %}{{ incident.srcip }}{% else %}{{ incident.rule_agent_key }}{% endif %}</dd>
+<dt>First seen</dt><dd>{{ incident.first_seen | utc }}</dd>
+<dt>Last seen</dt><dd>{{ incident.last_seen | utc }}</dd>
+<dt>Alert count</dt><dd>{{ incident.alert_count }}</dd>
+<dt>Max level</dt><dd>{{ incident.max_level }}</dd>
+<dt>Rule IDs</dt><dd>{{ incident.rule_ids | join(", ") }}</dd>
+<dt>Agent IDs</dt><dd>{{ incident.agent_ids | join(", ") }}</dd>
+</dl>
+
+<h2>Proposals</h2>
+{% for run in runs %}
+<section class="proposal">
+<p class="action">Block {{ run.srcip }} on {{ run.agent_name | untrusted(agent_name_limit) }} ({{ run.agent_id }}) for {{ run.duration | duration }}</p>
+<p>Unblocks automatically at block_expires_at ({% if run.dispatched_at %}{{ run.block_expires_at | utc }}{% else %}dispatch time + {{ run.duration | duration }}{% endif %}) or earlier on Roll back</p>
+<p>{{ allowlist_text }}</p>
+<p>{{ run.enrichment_line }}</p>
+{% if run.first_seen_age is not none %}<p>First seen by Reflex {{ run.first_seen_age | duration }} ago</p>{% endif %}
+{% if run.single_recent %}<p class="warn">Single recent alert: confirm this is not your own address</p>{% endif %}
+<p>{{ run.facts.history_alerts }} alerts, {{ run.facts.prior_blocks }} prior block(s) in 7 days</p>
+<p>{{ run.facts.other_pending }} other pending</p>
+<p>State: <a href="/runs/{{ run.id }}">{{ run.state }}</a>{% if run.state_reason %} ({{ run.state_reason }}){% endif %}{% if run.approval_status == pending %}; deadline <time class="countdown" datetime="{{ run.deadline | datetime_attr }}">{{ run.deadline | utc }}</time>{% endif %}</p>
+{% if run.approval_status == pending %}
+{% if can_approve %}
+<form method="post" action="/runs/{{ run.id }}/approve" class="inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="action_digest" value="{{ run.digest_hex }}">
+<button type="submit" class="approve">Approve</button>
+</form>
+<form method="post" action="/runs/{{ run.id }}/deny" class="inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button type="submit" class="deny">Deny</button>
+</form>
+{% else %}
+<p>{{ not_approver_text }}</p>
+{% endif %}
+{% elif run.outcome %}
+<p>{{ run.outcome }}</p>
+{% endif %}
+</section>
+{% else %}
+<p>No proposals for this incident.</p>
+{% endfor %}
+{% if skipped %}
+<h3>Skipped proposals</h3>
+<ul>
+{% for entry in skipped %}
+<li>{{ entry.occurred_at | utc }}: {{ entry.payload.reason }} (srcip {{ entry.payload.srcip }}, agent {{ entry.payload.agent_id }}, rule {{ entry.payload.rule_id }})</li>
+{% endfor %}
+</ul>
+{% endif %}
+
+<h2>Alerts</h2>
+<table>
+<thead>
+<tr><th>Received</th><th>Rule</th><th>Level</th><th>Alert text (unverified)</th><th>Agent</th><th>Source IP</th></tr>
+</thead>
+<tbody>
+{% for alert in alerts %}
+<tr>
+<td>{{ alert.received_at | utc }}</td>
+<td>{{ alert.rule_id }}</td>
+<td>{{ alert.rule_level }}</td>
+<td>{{ alert.rule_description | untrusted(alert_text_limit) }}</td>
+<td>{{ alert.agent_name | untrusted(agent_name_limit) }} ({{ alert.agent_id }})</td>
+<td>{% if alert.srcip %}{{ alert.srcip }}{% elif alert.srcip_invalid %}invalid: {{ alert.srcip_raw | untrusted(64) }}{% else %}none{% endif %}</td>
+</tr>
+<tr class="raw">
+<td colspan="6">{% if alert.raw_text is not none %}<details><summary>Raw alert</summary><pre>{{ alert.raw_text }}</pre></details>{% else %}Raw alert purged{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

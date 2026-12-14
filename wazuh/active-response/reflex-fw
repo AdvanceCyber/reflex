@@ -1,0 +1,243 @@
+#!/usr/bin/python3 -I
+"""reflex-fw: the Reflex active-response script on the test agent (spec 8.3, D-005).
+
+[REQ-AR-001, REQ-AR-002, REQ-AR-003, REQ-RB-006, REQ-TEST-002, REQ-CISO-006]
+
+Python 3 standard library only (the image's python3 is 3.9, P-03.1), so no syntax newer than 3.9.
+
+Invocation modes:
+  (no arguments)  execd mode: one JSON line on stdin (P-04.2), `add` or `unblock` per extra_args[0]
+  --init          create REFLEX-DROP / REFLEX-DROP6 and their INPUT and FORWARD jumps
+  --sweep-once    remove rules whose exp passed more than 30 s ago (8.4)
+Any other argument exits 64. Nothing is ever written to stdout (no check_keys exchange, P-04.2);
+every outcome is one line in /var/ossec/logs/active-responses.log.
+
+Exit codes: 0 success or idempotent no-op; 1 refused input; 2 iptables error; 64 bad arguments.
+"""
+
+import fcntl
+import ipaddress
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+LOG = "/var/ossec/logs/active-responses.log"
+LOCK = "/var/ossec/var/run/reflex-fw.lock"
+ALLOW = "/var/ossec/etc/reflex-fw-allow.txt"
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}
+MAX_INPUT = 65536
+SWEEP_GRACE_S = 30
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+UUID_RE = re.compile("^" + UUID + "$")
+EXP_RE = re.compile(r"^[0-9]{1,10}$")
+COMMENT_RE = re.compile("^reflex:(" + UUID + r"):exp=([0-9]{1,10})$")
+# `-S` output; the comment may or may not be double-quoted depending on the iptables version (8.3).
+RULE_RE = re.compile(r'^-A (\S+) -s (\S+) -m comment --comment ("?)([^"\s]+)\3 -j DROP$')
+FAMILIES = (("iptables", "REFLEX-DROP"), ("ip6tables", "REFLEX-DROP6"))
+
+
+class Refused(Exception):
+    """A validation failure: logged as `refused: <reason>`, exit 1, no iptables call."""
+
+    def __init__(self, reason, mode="-", run="-", ip="-", exp="-"):
+        Exception.__init__(self, reason)
+        self.reason, self.mode, self.run, self.ip, self.exp = reason, mode, run, ip, exp
+
+
+def log(mode, run="-", ip="-", exp="-", result=""):
+    """Append one line with one write(2) on an O_APPEND descriptor."""
+    ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    line = "%s reflex-fw: %s run=%s ip=%s exp=%s result=%s\n" % (ts, mode, run, ip, exp, result)
+    fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)
+    try:
+        os.write(fd, line.encode("utf-8"))
+    finally:
+        os.close(fd)
+
+
+def ipt(args):
+    """Run one iptables/ip6tables command as an argument array (never a shell)."""
+    try:
+        return subprocess.run(args, shell=False, timeout=10, env=ENV, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True)
+    except (OSError, subprocess.TimeoutExpired):
+        return subprocess.CompletedProcess(args, 127, "", "")
+
+
+def init_chains():
+    """Create both chains (ignoring "already exists") and the four jump rules at position 1."""
+    for binary, chain in FAMILIES:
+        ipt([binary, "-w", "-N", chain])
+        for parent in ("INPUT", "FORWARD"):
+            if ipt([binary, "-w", "-C", parent, "-j", chain]).returncode != 0:
+                done = ipt([binary, "-w", "-I", parent, "1", "-j", chain])
+                if done.returncode != 0:
+                    return done.returncode
+    return 0
+
+
+def parse_rules(binary, chain):
+    """Yield (source, comment) for every Reflex-shaped DROP rule of one chain."""
+    listed = ipt([binary, "-w", "-S", chain])
+    for line in listed.stdout.splitlines():
+        m = RULE_RE.match(line.strip())
+        if m and m.group(1) == chain:
+            yield m.group(2), m.group(4)
+
+
+def delete_rule(binary, chain, source, comment):
+    return ipt([binary, "-w", "-D", chain, "-s", source, "-m", "comment", "--comment", comment,
+                "-j", "DROP"]).returncode == 0
+
+
+def allowlisted(addr):
+    """True when the address lies in a CIDR of the estate allowlist file (A-26)."""
+    try:
+        with open(ALLOW, encoding="utf-8") as fh:
+            for raw in fh:
+                entry = raw.split("#", 1)[0].strip()
+                if not entry:
+                    continue
+                try:
+                    net = ipaddress.ip_network(entry, strict=False)
+                except ValueError:
+                    continue
+                if net.version == addr.version and addr in net:
+                    return True
+    except FileNotFoundError:
+        pass
+    return False
+
+
+def _dig(obj, *keys):
+    for key in keys:
+        if not isinstance(obj, dict):
+            return None
+        obj = obj.get(key)
+    return obj
+
+
+def validate(raw):
+    """Apply the 8.3 validation table in order; return (mode, run, exp, addr) or None for delete."""
+    try:
+        msg = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise Refused("bad_input")
+    args = _dig(msg, "parameters", "extra_args")
+    if not isinstance(msg, dict) or not isinstance(args, list) or len(args) != 3 \
+            or not all(isinstance(a, str) for a in args):
+        raise Refused("bad_input")
+    if msg.get("command") != "add":
+        return None
+    mode, run, exp = args
+    if mode not in ("add", "unblock"):
+        raise Refused("bad_mode")
+    if not UUID_RE.match(run):
+        raise Refused("bad_run_id", mode)
+    if not EXP_RE.match(exp):
+        raise Refused("bad_expiry", mode, run)
+    srcip = _dig(msg, "parameters", "alert", "data", "srcip")
+    try:
+        if not isinstance(srcip, str):
+            raise ValueError(srcip)
+        addr = ipaddress.ip_address(srcip)
+        if str(addr) != srcip:
+            raise ValueError(srcip)
+    except ValueError:
+        raise Refused("bad_ip", mode, run, "-", exp)
+    if not addr.is_global or (addr.version == 6 and addr.ipv4_mapped is not None):
+        raise Refused("not_global", mode, run, srcip, exp)
+    if allowlisted(addr):
+        raise Refused("allowlisted", mode, run, srcip, exp)
+    return mode, run, exp, addr
+
+
+def do_add(run, exp, addr):
+    binary, chain = FAMILIES[0] if addr.version == 4 else FAMILIES[1]
+    ip = str(addr)
+    comment = "reflex:%s:exp=%s" % (run, exp)
+    rule = ["-s", ip, "-m", "comment", "--comment", comment, "-j", "DROP"]
+    init_chains()
+    if ipt([binary, "-w", "-C", chain] + rule).returncode == 0:
+        log("add", run, ip, exp, "already_present")
+        return 0
+    done = ipt([binary, "-w", "-I", chain, "1"] + rule)
+    if done.returncode != 0:
+        log("add", run, ip, exp, "error: iptables rc=%d" % done.returncode)
+        return 2
+    log("add", run, ip, exp, "inserted")
+    return 0
+
+
+def do_unblock(run, exp, addr):
+    binary, chain = FAMILIES[0] if addr.version == 4 else FAMILIES[1]
+    ip = str(addr)
+    removed = 0
+    for source, comment in list(parse_rules(binary, chain)):
+        m = COMMENT_RE.match(comment)
+        if not m or m.group(1) != run:
+            continue
+        try:
+            if ipaddress.ip_network(source, strict=False).network_address != addr:
+                continue
+        except ValueError:
+            continue
+        if delete_rule(binary, chain, source, comment):
+            removed += 1
+    log("unblock", run, ip, exp, "removed n=%d" % removed if removed else "already_absent")
+    return 0
+
+
+def sweep_once(now=None):
+    """Remove every rule with exp > 0 and exp + 30 < now (8.4); exp=0 rules are never swept."""
+    now = time.time() if now is None else now
+    with open(LOCK, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for binary, chain in FAMILIES:
+            for source, comment in list(parse_rules(binary, chain)):
+                m = COMMENT_RE.match(comment)
+                if not m:
+                    continue
+                exp = int(m.group(2))
+                if exp > 0 and exp + SWEEP_GRACE_S < now and delete_rule(binary, chain, source,
+                                                                         comment):
+                    log("sweep", m.group(1), source.split("/")[0], exp, "removed")
+    return 0
+
+
+def execd_mode():
+    raw = sys.stdin.buffer.readline(MAX_INPUT)
+    try:
+        checked = validate(raw)
+    except Refused as exc:
+        log(exc.mode, exc.run, exc.ip, exc.exp, "refused: " + exc.reason)
+        return 1
+    if checked is None:
+        log("delete", result="ignored: execd_delete")
+        return 0
+    mode, run, exp, addr = checked
+    with open(LOCK, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if mode == "add":
+            return do_add(run, exp, addr)
+        return do_unblock(run, exp, addr)
+
+
+def main(argv):
+    if argv == ["--init"]:
+        with open(LOCK, "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return 0 if init_chains() == 0 else 2
+    if argv == ["--sweep-once"]:
+        return sweep_once()
+    if argv:
+        return 64
+    return execd_mode()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

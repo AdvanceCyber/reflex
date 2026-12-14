@@ -1,0 +1,18 @@
+# /etc/systemd/system/reflex-watchdog.service — erratum E-04 (WP-29)
+# One run of the Reflex host uptime watchdog, outside the compose stack. Root: it reads
+# the rendered bot token and callback key, runs docker and the netfilter check.
+[Unit]
+Description=Reflex uptime watchdog (Reflex host, one run)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/reflex-watchdog
+TimeoutStartSec=170
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full

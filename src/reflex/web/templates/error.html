@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Reflex {{ status_code }}{% endblock %}
+{% block content %}
+<h1>{{ status_code }}</h1>
+<p>{{ sentence }}</p>
+<p><a href="/pending">Pending approvals</a></p>
+{% endblock %}

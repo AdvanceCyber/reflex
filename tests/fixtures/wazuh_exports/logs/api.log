@@ -1,0 +1,9 @@
+2026/12/14 00:00:21 INFO: wazuh 127.0.0.1 "POST /security/user/authenticate" with parameters {"raw": "true"} and body {} done in 0.081s: 200
+2026/12/14 00:00:21 INFO: wazuh 127.0.0.1 "GET /security/users" with parameters {"search": "reflex-n8n"} and body {} done in 0.012s: 200
+2026/12/14 00:00:21 INFO: wazuh 127.0.0.1 "PUT /security/users/100" with parameters {} and body {"password": "****"} done in 0.060s: 200
+2026/12/14 00:00:24 INFO: reflex-n8n 127.0.0.1 "POST /security/user/authenticate" with parameters {"raw": "true"} and body {} done in 0.077s: 200
+2026/12/14 00:00:24 INFO: reflex-n8n 127.0.0.1 "PUT /active-response" with parameters {"agents_list": "002"} and body {"command": "!reflex-fw", "arguments": ["add", "4d2ffe84-be3e-4d4b-b287-f95dc405a2a1", "1797175863"], "alert": {"data": {"srcip": "9.9.9.9"}}} done in 0.010s: 200
+2026/12/14 00:00:24 INFO: reflex-n8n 127.0.0.1 "PUT /active-response" with parameters {"agents_list": "002"} and body {"command": "!reflex-fw", "arguments": ["unblock", "4d2ffe84-be3e-4d4b-b287-f95dc405a2a1", "0"], "alert": {"data": {"srcip": "9.9.9.9"}}} done in 0.041s: 200
+2026/12/14 00:00:24 INFO: reflex-n8n 127.0.0.1 "PUT /active-response" with parameters {"agents_list": "003"} and body {"command": "!reflex-fw", "arguments": ["unblock", "4d2ffe84-be3e-4d4b-b287-f95dc405a2a1", "0"], "alert": {"data": {"srcip": "9.9.9.9"}}} done in 0.004s: 403
+2026/12/14 00:00:24 INFO: reflex-n8n 127.0.0.1 "GET /agents" with parameters {} and body {} done in 0.003s: 200
+2026/12/14 00:00:24 INFO: reflex-n8n 127.0.0.1 "GET /security/users/me/policies" with parameters {} and body {} done in 0.003s: 200

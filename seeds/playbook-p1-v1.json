@@ -1,0 +1,17 @@
+{
+  "key": "P1",
+  "version": 1,
+  "name": "Block attacking IP",
+  "trigger": {"min_level": 10, "requires": "srcip"},
+  "approval_tier": "one_tap",
+  "approval_timeout_s": 900,
+  "cooldown_s": 900,
+  "engine": "n8n",
+  "act_webhook": "/webhook/reflex-p1-act",
+  "rollback_webhook": "/webhook/reflex-p1-rollback",
+  "params_schema": {
+    "block_duration_s": {"type": "integer", "minimum": 60, "maximum": 86400, "default": 3600},
+    "target_agent_ids": {"type": "array", "items": {"type": "string", "pattern": "^[0-9]{3,5}$"}},
+    "trigger_rule_ids": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[0-9]{1,6}$"}}
+  }
+}

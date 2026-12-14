@@ -1,0 +1,5 @@
+<integration>
+  <name>custom-reflex</name>
+  <level>10</level>
+  <alert_format>json</alert_format>
+</integration>

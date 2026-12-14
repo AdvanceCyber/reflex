@@ -1,0 +1,7 @@
+#!/bin/sh
+# reflex-fw-sweeper: every 15 s remove REFLEX-DROP rules whose exp passed more than 30 s ago, even when Reflex is down.
+# Spec 8.4 [REQ-AR-004, REQ-RB-006]; the entrypoint wrapper restarts this loop if it ever exits (8.1).
+while :; do
+  /var/ossec/active-response/bin/reflex-fw --sweep-once
+  sleep 15
+done

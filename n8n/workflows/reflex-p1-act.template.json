@@ -1,0 +1,1651 @@
+{
+  "name": "Reflex P1 Act",
+  "nodes": [
+    {
+      "id": "624f51e0-5a01-547e-8c7a-eb6bc06935df",
+      "name": "Reflex dispatch",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reflex-p1-act",
+        "authentication": "jwtAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "jwtAuth": {
+          "id": "@@CRED_DISPATCH_ID@@",
+          "name": "@@CRED_DISPATCH_NAME@@"
+        }
+      },
+      "webhookId": "e7140946-84b1-579b-af52-de4728d94e12"
+    },
+    {
+      "id": "c8c40c43-355a-545d-81ba-c2407235d5bd",
+      "name": "Bearer scheme",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "bearer",
+              "leftValue": "={{ String($json.headers.authorization ?? '') }}",
+              "rightValue": "^Bearer [A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f74da657-e2ee-50dc-ae12-2652c32b0684",
+      "name": "401 scheme",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        440,
+        520
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"unauthorized\"}",
+        "options": {
+          "responseCode": 401,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "WWW-Authenticate",
+                "value": "Bearer"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "db8b10f3-9aed-5125-83fc-df8b4b65dfb2",
+      "name": "Verify dispatch",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "verify",
+        "token": "={{ $json.headers.authorization.slice(7) }}",
+        "options": {
+          "algorithm": "HS256",
+          "ignoreExpiration": false,
+          "ignoreNotBefore": false,
+          "clockTolerance": 0
+        }
+      },
+      "credentials": {
+        "jwtAuth": {
+          "id": "@@CRED_DISPATCH_ID@@",
+          "name": "@@CRED_DISPATCH_NAME@@"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "906cfb71-8660-5390-a745-de721af93398",
+      "name": "403 token",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        520
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"invalid_token\"}",
+        "options": {
+          "responseCode": 403
+        }
+      }
+    },
+    {
+      "id": "a42f97b1-86bf-5c0e-830b-d802cb9db5aa",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b79f7077-a02d-5a97-9e5b-102d3b022ad4",
+              "name": "Config",
+              "type": "object",
+              "value": "@@CONFIG_JSON@@"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "be8f1b55-1896-56c8-8b46-6626960f6fe8",
+      "name": "Claims valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "iss",
+              "leftValue": "={{ String($json.payload.iss ?? '') }}",
+              "rightValue": "reflex",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "aud",
+              "leftValue": "={{ String($json.payload.aud ?? '') }}",
+              "rightValue": "reflex-p1-act",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "lifetime",
+              "leftValue": "={{ Number($json.payload.exp) - Number($json.payload.iat) }}",
+              "rightValue": 300,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            },
+            {
+              "id": "purpose",
+              "leftValue": "={{ String($json.payload.purpose ?? '') }}",
+              "rightValue": "act",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "jti",
+              "leftValue": "={{ String($json.payload.jti ?? '') }}",
+              "rightValue": "^[A-Za-z0-9_-]{22,64}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "run_id",
+              "leftValue": "={{ String($json.payload.run_id ?? '') }}",
+              "rightValue": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "agent",
+              "leftValue": "={{ String($json.payload.agent_id ?? '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "srcip",
+              "leftValue": "={{ String($json.payload.srcip ?? '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "rollback_token",
+              "leftValue": "={{ String($json.payload.rollback_token ?? '') }}",
+              "rightValue": "^[0-9a-f]{64}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "block_until",
+              "leftValue": "={{ typeof $json.payload.block_until === 'number' && Number.isFinite($json.payload.block_until) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c4d64f25-302a-5b9c-b421-cf47b1d8787c",
+      "name": "422 claims",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1100,
+        520
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"invalid_claims\"}",
+        "options": {
+          "responseCode": 422
+        }
+      }
+    },
+    {
+      "id": "2231e7b2-cb02-542e-8f6b-7a25cefc4da5",
+      "name": "Independent checks",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "agent_shape",
+              "leftValue": "={{ String($json.payload.agent_id ?? '') }}",
+              "rightValue": "^[0-9]{3,5}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "agent_pinned",
+              "leftValue": "={{ String($json.payload.agent_id ?? '') }}",
+              "rightValue": "={{ String($json.Config.test_agent_id ?? '') }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "agent_not_manager",
+              "leftValue": "={{ String($json.payload.agent_id ?? '') }}",
+              "rightValue": "000",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "srcip_shape",
+              "leftValue": "={{ (() => { const ip = String($json.payload.srcip ?? ''); return /^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$/.test(ip) || (/^[0-9A-Fa-f:]{2,39}$/.test(ip) && ip.includes(':')); })() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "srcip_not_mapped",
+              "leftValue": "={{ !/^(?:0{0,4}:)+ffff:/i.test(String($json.payload.srcip ?? '')) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "srcip_not_estate",
+              "leftValue": "={{ !(Array.isArray($json.Config.estate_ips) ? $json.Config.estate_ips : []).includes(String($json.payload.srcip ?? '')) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "08fd01b0-a9fa-5431-8e81-72e9eb3fea93",
+      "name": "422 checks",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1320,
+        520
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"rejected\"}",
+        "options": {
+          "responseCode": 422
+        }
+      }
+    },
+    {
+      "id": "a7af952b-c267-5c7f-980c-3057f9fab5fe",
+      "name": "Sign claim",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "sign",
+        "useJson": true,
+        "claimsJson": "={{ (() => { const p = $('Config').first().json.payload; const now = Math.floor(Date.now() / 1000); return JSON.stringify({ iss: 'n8n-reflex', aud: 'reflex-engine-claim', jti: 'claim:' + p.jti, iat: now, nbf: now - 30, exp: now + 120, run_id: p.run_id, purpose: 'act', dispatch_jti: p.jti, rollback_token: p.rollback_token }); })() }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "credentials": {
+        "jwtAuth": {
+          "id": "@@CRED_ENGINE_ID@@",
+          "name": "@@CRED_ENGINE_NAME@@"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "a1144974-72fd-5bc5-b20b-50e8cfc477e4",
+      "name": "Claim",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.Config.reflex_base_url }}/api/engine/claim",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "444f863a-c919-571b-b995-caa9394d4dd6",
+      "name": "503 claim",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        620
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"claim_unreachable\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "852e8cac-ed2a-51a2-8034-50c92125077c",
+      "name": "Claim 200",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "status",
+              "leftValue": "={{ Number($json.statusCode) }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dd501c1b-9efc-5ca7-a31f-b5404ced89eb",
+      "name": "409 claim",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1980,
+        520
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"claim_refused\"}",
+        "options": {
+          "responseCode": 409
+        }
+      }
+    },
+    {
+      "id": "a99921f0-89d5-5e29-9185-1341982614b6",
+      "name": "202 accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\":\"accepted\"}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "ebb6a2e4-5393-5df3-ac7b-737103d7f2e6",
+      "name": "Wazuh auth",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.Config.wazuh_base_url }}/security/user/authenticate?raw=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "provideSslCertificates": true,
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "@@CRED_WAZUH_ID@@",
+          "name": "@@CRED_WAZUH_NAME@@"
+        },
+        "httpSslAuth": {
+          "id": "@@CRED_WAZUH_CA_ID@@",
+          "name": "@@CRED_WAZUH_CA_NAME@@"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e030cdde-8b76-50aa-8f95-310e6ca6ae8d",
+      "name": "Auth 200",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "status",
+              "leftValue": "={{ Number($json.statusCode) }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "jwt_shape",
+              "leftValue": "={{ String($json.data ?? '') }}",
+              "rightValue": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e8c400b4-1b72-5285-b6d3-83b0111b73d1",
+      "name": "Wazuh AR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        200
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Config').first().json.Config.wazuh_base_url }}/active-response?agents_list={{ $('Config').first().json.payload.agent_id }}",
+        "authentication": "none",
+        "provideSslCertificates": true,
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.data }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => { const p = $('Config').first().json.payload; return JSON.stringify({ command: '!reflex-fw', arguments: ['add', p.run_id, String(p.block_until)], alert: { data: { srcip: p.srcip } } }); })() }}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpSslAuth": {
+          "id": "@@CRED_WAZUH_CA_ID@@",
+          "name": "@@CRED_WAZUH_CA_NAME@@"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e37324e4-15b3-51cf-96b2-235f1edc2775",
+      "name": "Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2860,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "48451d7b-3cc9-562e-a402-b771cf1263e4",
+              "name": "status",
+              "type": "string",
+              "value": "={{ (() => { let b = null; try { b = JSON.parse(String($json.data ?? '')); } catch (e) { b = null; } const d = (b && typeof b === 'object' && b.data && typeof b.data === 'object') ? b.data : {}; return (Number($json.statusCode) === 200 && Number(d.total_affected_items) >= 1) ? 'succeeded' : 'failed'; })() }}"
+            },
+            {
+              "id": "53b53559-2cb4-5416-ae28-f47677701aa4",
+              "name": "wazuh_http_status",
+              "type": "number",
+              "value": "={{ Number($json.statusCode) || 0 }}"
+            },
+            {
+              "id": "4e274cf3-ac5d-5622-af06-91f328b67ca4",
+              "name": "affected_agents",
+              "type": "array",
+              "value": "={{ (() => { let b = null; try { b = JSON.parse(String($json.data ?? '')); } catch (e) { b = null; } const d = (b && typeof b === 'object' && b.data && typeof b.data === 'object') ? b.data : {}; return Array.isArray(d.affected_items) ? d.affected_items.map(String) : []; })() }}"
+            },
+            {
+              "id": "f7a8602d-75a6-5b7c-bc08-32d290090649",
+              "name": "failed_agents",
+              "type": "array",
+              "value": "={{ (() => { let b = null; try { b = JSON.parse(String($json.data ?? '')); } catch (e) { b = null; } const d = (b && typeof b === 'object' && b.data && typeof b.data === 'object') ? b.data : {}; return Array.isArray(d.failed_items) ? [].concat(...d.failed_items.map(f => (f && Array.isArray(f.id)) ? f.id : [f && f.id])).filter(v => v !== undefined && v !== null).map(String) : []; })() }}"
+            },
+            {
+              "id": "b184c835-4737-5c85-8ad1-54fc3181a930",
+              "name": "error",
+              "type": "string",
+              "value": "={{ (() => { let b = null; try { b = JSON.parse(String($json.data ?? '')); } catch (e) { b = null; } const d = (b && typeof b === 'object' && b.data && typeof b.data === 'object') ? b.data : {}; return String((b && b.message) || '').slice(0, 200); })() }}"
+            },
+            {
+              "id": "37f42298-055d-5ac6-980d-841565cdbac8",
+              "name": "completed_at",
+              "type": "number",
+              "value": "={{ Math.floor(Date.now() / 1000) }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5294f20d-3c01-55a6-a20f-75050bd40060",
+      "name": "Result unknown",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2860,
+        420
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "594c2992-4469-5a90-97b4-c7f67d1453a0",
+              "name": "status",
+              "type": "string",
+              "value": "failed"
+            },
+            {
+              "id": "bd29ab70-5173-507e-b209-7955025ece1c",
+              "name": "wazuh_http_status",
+              "type": "number",
+              "value": 0
+            },
+            {
+              "id": "1c829ddd-4a95-595c-9743-955ae9177c90",
+              "name": "affected_agents",
+              "type": "array",
+              "value": "={{ [String($('Config').first().json.payload.agent_id)] }}"
+            },
+            {
+              "id": "9d74e8f6-1269-579e-bbc8-60060828ae8a",
+              "name": "failed_agents",
+              "type": "array",
+              "value": "={{ [] }}"
+            },
+            {
+              "id": "13664649-2cd1-54d3-917e-b7f4f38f0ba8",
+              "name": "error",
+              "type": "string",
+              "value": "wazuh_outcome_unknown"
+            },
+            {
+              "id": "10ca9a24-5921-5d63-a5cb-8af6e55a777f",
+              "name": "completed_at",
+              "type": "number",
+              "value": "={{ Math.floor(Date.now() / 1000) }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fa840ffd-a8ee-5547-8541-e10aa729ed03",
+      "name": "Result auth failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2640,
+        620
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "09207913-7deb-54f5-8cb2-d1764c7a0ac8",
+              "name": "status",
+              "type": "string",
+              "value": "failed"
+            },
+            {
+              "id": "cdbdd9a8-65ae-5002-a266-26eba0bb9dfb",
+              "name": "wazuh_http_status",
+              "type": "number",
+              "value": "={{ Number($json.statusCode) || 0 }}"
+            },
+            {
+              "id": "2746c894-4bfb-5e7b-bc6b-fe4ece990b1e",
+              "name": "affected_agents",
+              "type": "array",
+              "value": "={{ [] }}"
+            },
+            {
+              "id": "cf25cbd0-3997-5590-842c-53d8b85f3bae",
+              "name": "failed_agents",
+              "type": "array",
+              "value": "={{ [] }}"
+            },
+            {
+              "id": "3c582a00-b9b0-5422-bb7d-3ff8d43817b1",
+              "name": "error",
+              "type": "string",
+              "value": "wazuh_auth_failed"
+            },
+            {
+              "id": "490cd62c-1fd4-5290-8af6-4f21bbd49082",
+              "name": "completed_at",
+              "type": "number",
+              "value": "={{ Math.floor(Date.now() / 1000) }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c03b22ff-a170-5176-a18d-7614cf4d08c4",
+      "name": "Wazuh logout",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3080,
+        200
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ $('Config').first().json.Config.wazuh_base_url }}/security/user/authenticate",
+        "authentication": "none",
+        "provideSslCertificates": true,
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Wazuh auth').first().json.data }}"
+            }
+          ]
+        },
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpSslAuth": {
+          "id": "@@CRED_WAZUH_CA_ID@@",
+          "name": "@@CRED_WAZUH_CA_NAME@@"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "b64ca36c-443a-507d-b897-eb03dcc6fcc0",
+      "name": "Sign callback",
+      "type": "n8n-nodes-base.jwt",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        300
+      ],
+      "parameters": {
+        "operation": "sign",
+        "useJson": true,
+        "claimsJson": "={{ (() => { const p = $('Config').first().json.payload; const r = $('Result').isExecuted ? $('Result').first().json : $json; const now = Math.floor(Date.now() / 1000); return JSON.stringify({ iss: 'n8n-reflex', aud: 'reflex-engine-callback', jti: 'cb:' + p.jti, iat: now, nbf: now - 30, exp: now + 120, run_id: p.run_id, purpose: 'act', dispatch_jti: p.jti, status: r.status, wazuh_http_status: r.wazuh_http_status, affected_agents: r.affected_agents, failed_agents: r.failed_agents, error: r.error, rollback_token: p.rollback_token, completed_at: r.completed_at }); })() }}",
+        "options": {
+          "algorithm": "HS256"
+        }
+      },
+      "credentials": {
+        "jwtAuth": {
+          "id": "@@CRED_ENGINE_ID@@",
+          "name": "@@CRED_ENGINE_NAME@@"
+        }
+      }
+    },
+    {
+      "id": "62421606-c275-5b96-ae51-fc4175d0f5dc",
+      "name": "Callback 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3520,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.Config.reflex_base_url }}/api/engine/callback",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Sign callback').first().json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5241d8ac-6aee-5985-8196-6aa959d9f947",
+      "name": "Retry 1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3740,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "retry",
+              "leftValue": "={{ !$json.statusCode || Number($json.statusCode) >= 500 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3916f1a9-f307-566e-91e7-a33ec4c3b481",
+      "name": "Wait 2 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3960,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 2,
+        "unit": "seconds"
+      },
+      "webhookId": "46ec03c4-c06d-5c1d-be42-1f75eb03790c"
+    },
+    {
+      "id": "e0c800ac-e434-5fa8-82ac-93c41a8edd84",
+      "name": "Callback 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4180,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.Config.reflex_base_url }}/api/engine/callback",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Sign callback').first().json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "2c9663d3-7b20-5b7c-a7b7-510885f585c4",
+      "name": "Retry 2",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4400,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "retry",
+              "leftValue": "={{ !$json.statusCode || Number($json.statusCode) >= 500 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "36c6fde0-e01c-5f73-84e5-886ec139a3b7",
+      "name": "Wait 4 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4620,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 4,
+        "unit": "seconds"
+      },
+      "webhookId": "e98e9019-4e34-5fd0-8ad7-bce55d537028"
+    },
+    {
+      "id": "7d35bb19-562b-58ee-ba02-2785371f13a5",
+      "name": "Callback 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4840,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.Config.reflex_base_url }}/api/engine/callback",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Sign callback').first().json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "4bcb014e-a828-5c72-be6f-0b4875f2527c",
+      "name": "Retry 3",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        5060,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "retry",
+              "leftValue": "={{ !$json.statusCode || Number($json.statusCode) >= 500 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2a8bbcff-4e97-5de8-a141-6a3c3ae5edaf",
+      "name": "Wait 8 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5280,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 8,
+        "unit": "seconds"
+      },
+      "webhookId": "918f9330-307c-5a02-8bc0-1c310a637147"
+    },
+    {
+      "id": "d0c94bcb-a053-5c95-a6cf-48ef5a388e8e",
+      "name": "Callback 4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5500,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.Config.reflex_base_url }}/api/engine/callback",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Sign callback').first().json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 8000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Reflex dispatch": {
+      "main": [
+        [
+          {
+            "node": "Bearer scheme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bearer scheme": {
+      "main": [
+        [
+          {
+            "node": "Verify dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "401 scheme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify dispatch": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "403 token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Claims valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claims valid": {
+      "main": [
+        [
+          {
+            "node": "Independent checks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "422 claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Independent checks": {
+      "main": [
+        [
+          {
+            "node": "Sign claim",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "422 checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign claim": {
+      "main": [
+        [
+          {
+            "node": "Claim",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "503 claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim": {
+      "main": [
+        [
+          {
+            "node": "Claim 200",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "503 claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim 200": {
+      "main": [
+        [
+          {
+            "node": "202 accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "409 claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "202 accepted": {
+      "main": [
+        [
+          {
+            "node": "Wazuh auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh auth": {
+      "main": [
+        [
+          {
+            "node": "Auth 200",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result auth failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auth 200": {
+      "main": [
+        [
+          {
+            "node": "Wazuh AR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result auth failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh AR": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result unknown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Wazuh logout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh logout": {
+      "main": [
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result unknown": {
+      "main": [
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result auth failed": {
+      "main": [
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign callback": {
+      "main": [
+        [
+          {
+            "node": "Callback 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Callback 1": {
+      "main": [
+        [
+          {
+            "node": "Retry 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Callback 2": {
+      "main": [
+        [
+          {
+            "node": "Retry 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Callback 3": {
+      "main": [
+        [
+          {
+            "node": "Retry 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry 1": {
+      "main": [
+        [
+          {
+            "node": "Wait 2 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 2 s": {
+      "main": [
+        [
+          {
+            "node": "Callback 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry 2": {
+      "main": [
+        [
+          {
+            "node": "Wait 4 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 4 s": {
+      "main": [
+        [
+          {
+            "node": "Callback 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry 3": {
+      "main": [
+        [
+          {
+            "node": "Wait 8 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 8 s": {
+      "main": [
+        [
+          {
+            "node": "Callback 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 120,
+    "timezone": "UTC",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

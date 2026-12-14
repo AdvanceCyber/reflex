@@ -1,0 +1,10 @@
+{
+  "_comment": "Rollback token unit vector (spec 5.5.4, AT-085). The key is a fixed, public test value (44 base64url characters, a valid ring entry), never used anywhere else. expected_hmac_hex (the expected rollback token) was computed independently with: printf '%s' \"<message>\" | openssl dgst -sha256 -hmac \"<key>\" -r",
+  "key_id": "k1",
+  "key": "reflex-rollback-test-vector-key-not-a-secret",
+  "run_id": "3f2b8c1e-5d4a-4e7b-9c0a-1b2c3d4e5f60",
+  "srcip": "45.77.10.23",
+  "agent_id": "013",
+  "message": "reflex-rollback-token-v1|3f2b8c1e-5d4a-4e7b-9c0a-1b2c3d4e5f60|45.77.10.23|013",
+  "expected_hmac_hex": "5868abce8a880935788d7eb5704047add0b0341a12da01ed15e9b1a1eca08521"
+}

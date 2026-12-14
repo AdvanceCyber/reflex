@@ -1,0 +1,44 @@
+# gitleaks configuration (spec 10.6 "Secrets" gate): the default rules, plus one
+# narrowly scoped allow for a fake test vector already in local history.
+#
+# Commit 0ff98b1 (wip(wp18), never pushed) added to tests/n8n_contract/test_provisioning.py
+# a four-character placeholder body ("AAAA") between PRIVATE KEY armour lines, to check
+# that provision_n8n_reflex.normalise_pem refuses a key. It is not key material; the test
+# now uses a key generated at test time. The allow matches only that commit AND that
+# path AND the private-key rule, so any real finding anywhere else still fails the gate.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "WP-18 WIP commit: fake 'AAAA' PRIVATE KEY placeholder in a refusal test"
+condition = "AND"
+targetRules = ["private-key"]
+commits = ["0ff98b1cbf2db76be9c77a006c9ce4dd58370398"]
+paths = ['''^tests/n8n_contract/test_provisioning\.py$''']
+
+# Commit 4e66998 (fix(tests), pushed) bound the shared n8n contract fixture in three
+# test modules as `keys = n8n_fixtures.keys`. That is a fixture reference, not a
+# secret; gitleaks' generic-api-key rule matches the identifier. The binding now uses
+# a neutral name. The allow matches only that commit AND those paths AND that rule.
+[[allowlists]]
+description = "fix(tests) commit: 'keys = n8n_fixtures.keys' fixture bindings, not secrets"
+condition = "AND"
+targetRules = ["generic-api-key"]
+commits = ["4e66998d64c40f615bef760d9cf5a030d14034f6"]
+paths = [
+  '''^tests/n8n_contract/test_provisioning\.py$''',
+  '''^tests/n8n_contract/test_tls_ca_credential\.py$''',
+  '''^tests/n8n_contract/test_workflows\.py$''',
+]
+
+# Commit 361f3e6 (feat(wp26), pushed) added a fixed 64-hex test vector to
+# tests/live_support/test_at020_driver.py under a name the generic-api-key rule
+# matches. It proves the AT-020 driver never copies a captured value into evidence;
+# it is not a secret. The fixture now has a neutral name. The allow matches only that
+# commit AND that path AND that rule.
+[[allowlists]]
+description = "feat(wp26) commit: fixed hex test vector in the AT-020 driver test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+commits = ["361f3e6b60e554218b453eb229ad19ca76ff88d6"]
+paths = ['''^tests/live_support/test_at020_driver\.py$''']

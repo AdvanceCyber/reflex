@@ -1,0 +1,6 @@
+#!/bin/sh
+# reflex-watchdog-status — erratum E-04 (WP-29). Forced command of the dead-man host's dead-man
+# key (authorized_keys of the reflex-deadman user, see install-deadman-access.sh):
+# prints the watchdog's public status (run time and check IDs only, no secret).
+# Any command the dead-man host asks for is ignored; this is the only thing the key can do.
+exec /bin/cat /var/lib/reflex-watchdog-status/status.json

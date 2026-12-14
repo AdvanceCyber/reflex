@@ -1,0 +1,171 @@
+# Reflex compose stack (spec 1.2, 1.3), installed as /opt/reflex/compose.yaml by
+# deploy/reflex-host/deploy.sh [REQ-OPS-001, REQ-SEC-001, REQ-SEC-008, REQ-SEC-010, REQ-OPS-011].
+# REFLEX_IMAGE and REFLEX_PG_IMAGE come from /opt/reflex/image.env (written by
+# deploy.sh, which builds both images and records their IDs in image-lock.json);
+# Compose refuses to start while either is unset.
+name: reflex
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+x-app: &app
+  <<: *hardening
+  image: ${REFLEX_IMAGE:?set by deploy.sh}
+  env_file: [/opt/reflex/reflex.env]          # non-secret settings only (REQ-SEC-008)
+  tmpfs:
+    - /tmp:size=16m,mode=1777
+    - /run/reflex:size=1m,mode=0770,uid=10001,gid=10001
+  depends_on:
+    db: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+
+services:
+  db:
+    <<: *hardening
+    # reflex-postgres:16-<gitsha>, built by deploy.sh from deploy/postgres/Dockerfile
+    # FROM postgres:16@<digest in image-lock.json> (erratum E-02: Debian updates, no gosu)
+    image: ${REFLEX_PG_IMAGE:?set by deploy.sh}
+    user: "999:999"
+    group_add: ["10106"]                          # reads db_superuser_password (0440 root:10106); host gid 999 is systemd-oom (H2-C)
+    shm_size: 128m
+    environment:
+      POSTGRES_DB: reflex
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: "--auth-local=peer --auth-host=scram-sha-256"
+    tmpfs:
+      - /var/run/postgresql:size=1m,mode=2775,uid=999,gid=999
+      - /tmp:size=64m,mode=1777
+    volumes: [reflex-pgdata:/var/lib/postgresql/data]
+    secrets: [{source: db_superuser_password, target: db_superuser_password}]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "reflex", "-h", "/var/run/postgresql"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    <<: *app
+    restart: "no"
+    user: "10001:10105"
+    command: ["reflex-migrate"]
+    depends_on: {db: {condition: service_healthy}}
+    networks: [backend]
+    secrets:
+      - {source: migrate_db_superuser_password, target: db_superuser_password}
+      - {source: migrate_db_owner_password, target: db_owner_password}
+      - {source: migrate_db_app_scram_verifier, target: db_app_scram_verifier}
+
+  reflex-machine:
+    <<: *app
+    user: "10001:10101"
+    command: ["uvicorn", "reflex.web.machine_app:app", "--host", "0.0.0.0", "--port", "8470",
+              "--workers", "1", "--no-proxy-headers", "--forwarded-allow-ips", "",
+              "--no-server-header", "--no-date-header", "--no-access-log",
+              "--limit-concurrency", "64", "--timeout-keep-alive", "5"]
+    ports: ["${REFLEX_MESH_IP:?set by deploy.sh}:8470:8470", "127.0.0.1:8470:8470"]
+    networks: [backend, edge]
+    secrets:
+      - {source: machine_db_app_password, target: db_app_password}
+      - {source: machine_intake_hmac_keyring, target: intake_hmac_keyring}
+      - {source: machine_engine_jwt_keyring, target: engine_jwt_keyring}
+      - {source: machine_rollback_token_keyring, target: rollback_token_keyring}
+    healthcheck:
+      test: ["CMD", "python", "-I", "-m", "reflex.ops.healthcheck", "http", "--port", "8470", "--host-header", "127.0.0.1:8470"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  reflex-operator:
+    <<: *app
+    user: "10001:10102"
+    command: ["uvicorn", "reflex.web.operator_app:app", "--host", "0.0.0.0", "--port", "8472",
+              "--workers", "1", "--no-proxy-headers", "--forwarded-allow-ips", "",
+              "--no-server-header", "--no-date-header", "--no-access-log",
+              "--limit-concurrency", "32", "--timeout-keep-alive", "5"]
+    ports: ["127.0.0.1:8472:8472"]
+    networks: [backend, edge]
+    secrets:
+      - {source: operator_db_app_password, target: db_app_password}
+      - {source: operator_session_secret, target: session_secret}
+    healthcheck:
+      test: ["CMD", "python", "-I", "-m", "reflex.ops.healthcheck", "http", "--port", "8472", "--host-header", "localhost:8472"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  reflex-worker:
+    <<: *app
+    user: "10001:10103"
+    command: ["reflex-worker"]
+    networks: [backend, edge]
+    volumes:
+      - /var/log/reflex:/var/log/reflex
+      - reflex-backup-status:/var/lib/reflex-backup-status:ro
+      - /opt/reflex/exchange:/exchange:ro
+    secrets:
+      - {source: worker_db_app_password, target: db_app_password}
+      - {source: worker_dispatch_jwt_key, target: dispatch_jwt_key}
+      - {source: worker_rollback_token_keyring, target: rollback_token_keyring}
+      - {source: worker_telegram_bot_token, target: telegram_bot_token}
+      - {source: worker_abuseipdb_api_key, target: abuseipdb_api_key}
+      - {source: worker_greynoise_api_key, target: greynoise_api_key}
+    healthcheck:
+      test: ["CMD", "python", "-I", "-m", "reflex.ops.healthcheck", "heartbeat", "--file", "/run/reflex/heartbeat", "--max-age", "30"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  reflex-backup:
+    <<: *app
+    user: "10001:10104"
+    command: ["reflex-backup"]
+    networks: [backend]
+    volumes:
+      - /var/backups/reflex:/backups
+      - reflex-backup-status:/status
+      - /opt/reflex/backup-age-recipient.txt:/app/backup-age-recipient.txt:ro
+    secrets:
+      - {source: backup_db_app_password, target: db_app_password}
+    healthcheck:
+      test: ["CMD", "python", "-I", "-m", "reflex.ops.healthcheck", "heartbeat", "--file", "/run/reflex/heartbeat", "--max-age", "120"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+networks:
+  backend: {internal: true}
+  edge:                                          # fixed so reflex-operator knows the SSH-forward peer (5.9.4, check H2-G)
+    ipam:
+      config: [{subnet: 10.247.72.0/24, gateway: 10.247.72.1}]
+
+volumes:
+  reflex-pgdata: {}
+  reflex-backup-status: {}
+
+secrets:
+  db_superuser_password:          {file: /opt/reflex/secrets/db/db_superuser_password}
+  migrate_db_superuser_password:  {file: /opt/reflex/secrets/migrate/db_superuser_password}
+  migrate_db_owner_password:      {file: /opt/reflex/secrets/migrate/db_owner_password}
+  migrate_db_app_scram_verifier:  {file: /opt/reflex/secrets/migrate/db_app_scram_verifier}
+  machine_db_app_password:        {file: /opt/reflex/secrets/machine/db_app_password}
+  machine_intake_hmac_keyring:    {file: /opt/reflex/secrets/machine/intake_hmac_keyring}
+  machine_engine_jwt_keyring:     {file: /opt/reflex/secrets/machine/engine_jwt_keyring}
+  machine_rollback_token_keyring: {file: /opt/reflex/secrets/machine/rollback_token_keyring}
+  operator_db_app_password:       {file: /opt/reflex/secrets/operator/db_app_password}
+  operator_session_secret:        {file: /opt/reflex/secrets/operator/session_secret}
+  worker_db_app_password:         {file: /opt/reflex/secrets/worker/db_app_password}
+  worker_dispatch_jwt_key:        {file: /opt/reflex/secrets/worker/dispatch_jwt_key}
+  worker_rollback_token_keyring:  {file: /opt/reflex/secrets/worker/rollback_token_keyring}
+  worker_telegram_bot_token:      {file: /opt/reflex/secrets/worker/telegram_bot_token}
+  worker_abuseipdb_api_key:       {file: /opt/reflex/secrets/worker/abuseipdb_api_key}
+  worker_greynoise_api_key:       {file: /opt/reflex/secrets/worker/greynoise_api_key}
+  backup_db_app_password:         {file: /opt/reflex/secrets/backup/db_app_password}

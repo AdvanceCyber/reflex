@@ -1,0 +1,8 @@
+{
+  "_comment": "Shared intake MAC unit vector (spec 5.4.1, REQ-CISO-034). The key is a fixed, public test value, never used anywhere else.",
+  "key_id": "k1",
+  "key": "reflex-intake-test-vector-key-not-a-secret0",
+  "timestamp": "1797174610",
+  "body": "eyJ0aW1lc3RhbXAiOiIyMDI2LTEyLTEzVDE1OjEwOjA5Ljg2MCswMDAwIiwicnVsZSI6eyJsZXZlbCI6MTAsImRlc2NyaXB0aW9uIjoiUmVmbGV4IHNlbGYtdGVzdCBtYXJrZXIgZnJvbSByZWZsZXgtdGVzdC0wMSAoc3JjaXAgMTk4LjUxLjEwMC4yMykiLCJpZCI6IjEwMTQ3MCIsImZpcmVkdGltZXMiOjEsIm1haWwiOmZhbHNlLCJncm91cHMiOlsicmVmbGV4IiwicmVmbGV4X3NlbGZ0ZXN0Il19LCJhZ2VudCI6eyJpZCI6IjAxMyIsIm5hbWUiOiJyZWZsZXgtdGVzdC0wMSIsImlwIjoiMTAuMjQ3LjczLjIifSwibWFuYWdlciI6eyJuYW1lIjoid2F6dWgubWFuYWdlciJ9LCJpZCI6IjE3OTcxNzQ2MDkuMjI1MzY2OSIsImZ1bGxfbG9nIjoicmVmbGV4LXNlbGZ0ZXN0OiBtYXJrZXIgc3JjaXA9MTk4LjUxLjEwMC4yMyBub25jZT01ZjBjMmE5ZTFiN2Q0YzNhIiwiZGVjb2RlciI6eyJwYXJlbnQiOiJyZWZsZXgtc2VsZnRlc3QiLCJuYW1lIjoicmVmbGV4LXNlbGZ0ZXN0In0sImRhdGEiOnsic3JjaXAiOiIxOTguNTEuMTAwLjIzIiwiZXh0cmFfZGF0YSI6IjVmMGMyYTllMWI3ZDRjM2EifSwibG9jYXRpb24iOiIocmVmbGV4LXRlc3QtMDEpIGFueS0+L3Zhci9sb2cvcmVmbGV4LXNlbGZ0ZXN0LmxvZyJ9",
+  "expected_signature": "v1=1c61328e1d8dd68d7c99f33bf4f5c34535a1c5384556038e0741ce3741aa2e43"
+}

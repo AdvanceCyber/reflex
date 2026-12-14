@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-12-13T15:15:30.002+0000",
+  "rule": {
+    "level": 7,
+    "description": "sshd: Attempt to login using a non-existent user",
+    "id": "5710",
+    "firedtimes": 4,
+    "mail": false,
+    "groups": [
+      "syslog",
+      "sshd",
+      "authentication_failed",
+      "invalid_login"
+    ]
+  },
+  "agent": {
+    "id": "011",
+    "name": "web-01",
+    "ip": "192.0.2.11"
+  },
+  "manager": {
+    "name": "wazuh.manager"
+  },
+  "id": "1797174930.2264871",
+  "full_log": "Dec 13 15:15:29 web-01 sshd[41101]: Invalid user test from 203.0.113.78 port 50022",
+  "decoder": {
+    "parent": "sshd",
+    "name": "sshd"
+  },
+  "data": {
+    "srcip": "203.0.113.78",
+    "srcuser": "test",
+    "srcport": "50022"
+  },
+  "location": "/var/log/secure"
+}

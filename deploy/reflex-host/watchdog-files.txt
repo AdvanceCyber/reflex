@@ -1,0 +1,17 @@
+# Files of src/ that deploy.sh copies to /opt/reflex/watchdog/lib for the host
+# watchdog (erratum E-04). Standard library only: tests/watchdog checks that
+# every module listed here imports nothing but the standard library and the
+# other modules listed here.
+reflex/__init__.py
+reflex/constants.py
+reflex/crypto/__init__.py
+reflex/crypto/keyring.py
+reflex/watchdog/__init__.py
+reflex/watchdog/config.py
+reflex/watchdog/checks.py
+reflex/watchdog/state.py
+reflex/watchdog/messages.py
+reflex/watchdog/tokens.py
+reflex/watchdog/spool.py
+reflex/watchdog/tgsend.py
+reflex/watchdog/host.py

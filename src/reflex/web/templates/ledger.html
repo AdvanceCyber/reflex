@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Reflex: ledger{% endblock %}
+{% block content %}
+<h1>Ledger</h1>
+<h2>Last verify</h2>
+{% if last_verify %}
+<dl class="facts">
+<dt>OK</dt><dd>{{ last_verify.ok }}</dd>
+<dt>Entries checked</dt><dd>{{ last_verify.entries_checked }}</dd>
+<dt>Head seq</dt><dd>{{ last_verify.head_seq }}</dd>
+<dt>First break seq</dt><dd>{{ last_verify.first_break_seq if last_verify.first_break_seq is not none else "none" }}</dd>
+<dt>Verified at</dt><dd>{{ last_verify.verified_at }}</dd>
+<dt>Trigger</dt><dd>{{ last_verify.trigger }}</dd>
+</dl>
+{% else %}
+<p>No verify has run yet.</p>
+{% endif %}
+<p>Current ledger head seq: {{ head_seq }}</p>
+<p>{{ hint }}</p>
+
+<h2>Newest entries</h2>
+<table>
+<thead>
+<tr><th>Seq</th><th>Occurred</th><th>Event</th><th>Actor</th><th>Payload</th></tr>
+</thead>
+<tbody>
+{% for row in rows %}
+<tr>
+<td>{{ row.seq }}</td>
+<td>{{ row.occurred_at | utc }}</td>
+<td>{{ row.event_type }}</td>
+<td>{{ row.actor_type }} {{ row.actor_id }}</td>
+<td><pre>{{ row.payload | pretty }}</pre></td>
+</tr>
+{% else %}
+<tr><td colspan="5">No ledger entries.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

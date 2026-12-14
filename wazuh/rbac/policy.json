@@ -1,0 +1,1 @@
+{"name":"reflex-n8n-ar-test-agent","policy":{"actions":["active-response:command"],"resources":["agent:id:013"],"effect":"allow"}}

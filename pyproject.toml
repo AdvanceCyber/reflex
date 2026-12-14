@@ -1,0 +1,82 @@
+[build-system]
+# setuptools is hash-locked in requirements/runtime.txt; the image installs the
+# package with `pip install --no-deps --no-build-isolation .` (spec 2.4, REQ-CISO-029).
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reflex"
+version = "0.1.0"
+description = "Reflex: approvals-first Wazuh response console (Phases 1-2)"
+requires-python = ">=3.12,<3.13"
+# Installed with --no-deps from the hash-locked requirements/runtime.txt (spec 2.3);
+# these ranges document the minimums only.
+dependencies = [
+    "fastapi>=0.115.12",
+    "uvicorn>=0.34.0",
+    "pydantic>=2.11.3",
+    "psycopg>=3.2.6",
+    "psycopg-binary>=3.2.6",
+    "psycopg-pool>=3.2.6",
+    "alembic>=1.15.2",
+    "SQLAlchemy>=2.0.40",
+    "Jinja2>=3.1.6",
+    "PyJWT>=2.10.1",
+    "httpx>=0.28.1",
+    "argon2-cffi>=23.1.0",
+    "rfc8785>=0.1.4",
+    "python-multipart>=0.0.20",
+    "jsonschema>=4.23.0",
+]
+
+[project.scripts]
+reflex = "reflex.cli.main:main"
+reflex-worker = "reflex.worker.main:main"
+reflex-backup = "reflex.backup.main:main"
+reflex-migrate = "reflex.migrate.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+reflex = ["web/templates/*.html", "web/static/*", "data/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Spec 14.1: test cases that need a later WP carry that WP's marker; earlier
+# done-checks deselect them with -m "not wpNN ...".
+markers = [
+    "wp02: needs WP-02 (preflight)",
+    "wp03: needs WP-03 (configuration, secrets, key rings, logging)",
+    "wp04: needs WP-04 (database bootstrap, schema, migrate)",
+    "wp05: needs WP-05 (ledger core)",
+    "wp06: needs WP-06 (machine app and intake)",
+    "wp07: needs WP-07 (custom-reflex integration script)",
+    "wp08: needs WP-08 (status, health, admin CLI, stats)",
+    "wp09: needs WP-09 (operator app)",
+    "wp10: needs WP-10 (worker runtime)",
+    "wp11: needs WP-11 (Reflex host deployment artefacts)",
+    "wp12: needs WP-12 (playbook P1)",
+    "wp13: needs WP-13 (decisions and approvals)",
+    "wp14: needs WP-14 (dispatch)",
+    "wp15: needs WP-15 (engine endpoints)",
+    "wp16: needs WP-16 (rollback and block expiry)",
+    "wp17: needs WP-17 (Telegram integration)",
+    "wp18: needs WP-18 (n8n engine side)",
+    "wp19: needs WP-19 (test agent and the Wazuh host scripts)",
+    # Spec 13.2 (QA G-12): a test that evidences an AT carries at("AT-0NN"); several allowed.
+    "at(id): the acceptance test this test evidences, e.g. at(\"AT-023\")",
+]
+filterwarnings = ["error::pytest.PytestUnknownMarkWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["docs", "tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["reflex"]

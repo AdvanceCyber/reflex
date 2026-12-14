@@ -1,0 +1,19 @@
+# reflex-test-agent (spec 1.4) [REQ-TEST-001, REQ-TEST-002]. Installed in /opt/reflex-test-agent/ as Compose
+# project reflex-test-agent (separate from reflex, so tearing down the agent never touches the Reflex stack).
+name: reflex-test-agent
+services:
+  reflex-test-agent:
+    image: ${REFLEX_TEST_AGENT_IMAGE:?set by setup.sh}   # built FROM wazuh/wazuh-agent:4.14.11@sha256:...
+    container_name: reflex-test-agent
+    hostname: reflex-test-01
+    cap_add: [NET_ADMIN]                 # iptables in its own netns only
+    security_opt: ["no-new-privileges:true"]
+    networks: [agentnet]                 # never network_mode: host
+    restart: unless-stopped
+    volumes:
+      - /opt/reflex-test-agent/client.keys:/var/ossec/etc/client.keys:ro
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+networks:
+  agentnet: {}

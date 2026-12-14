@@ -1,0 +1,15 @@
+#!/usr/bin/python3 -I
+"""reflex-watchdog: one run of the Reflex uptime watchdog (erratum E-04, WP-29).
+
+Installed by deploy.sh as /usr/local/sbin/reflex-watchdog (root:root 0750) and
+started every 60 s by reflex-watchdog.timer. Isolated mode (-I) ignores the
+environment and the current directory; the code is the root-owned copy in
+/opt/reflex/watchdog/lib (deploy/reflex-host/watchdog-files.txt).
+"""
+import sys
+
+sys.path.insert(0, "/opt/reflex/watchdog/lib")
+
+from reflex.watchdog.host import main  # noqa: E402  (after the path insert)
+
+sys.exit(main())

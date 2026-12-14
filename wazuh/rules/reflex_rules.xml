@@ -1,0 +1,22 @@
+<!--
+  Reflex rules (spec 8.6 self-test 101470, 12.7 anchor 101471) [REQ-WAZ-007, REQ-TEST-003, REQ-CISO-022].
+  Installed on the Wazuh host as /var/ossec/etc/rules/reflex_rules.xml (persistent mount, P-02.1). Both IDs sit in the
+  101000-101999 block. reflex.example.com in rule 101471 is the shipped agent name of the Reflex host;
+  install-integration.sh replaces it with --reflex-agent-name. Neither rule carries the attack group, and no manager <active-response> block may
+  reference 101470, 101471, the reflex groups or a level threshold of 10 or lower (R-006, AT-010).
+-->
+<group name="reflex,reflex_selftest,">
+  <rule id="101470" level="10">
+    <decoded_as>reflex-selftest</decoded_as>
+    <location type="pcre2">^\(reflex-test-01\) \S+->/var/log/reflex-selftest\.log$</location>
+    <description>Reflex self-test marker from reflex-test-01 (srcip $(srcip))</description>
+  </rule>
+</group>
+
+<group name="reflex,reflex_anchor,">
+  <rule id="101471" level="3">
+    <decoded_as>reflex-anchor</decoded_as>
+    <location type="pcre2">^\(reflex\.example\.com\) \S+->/var/log/reflex/anchor\.log$</location>
+    <description>Reflex ledger anchor seq $(extra_data)</description>
+  </rule>
+</group>
