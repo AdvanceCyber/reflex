@@ -27,6 +27,7 @@ import time
 
 import deploy_support
 import pytest
+from conftest import REQUIRED_SITE_ENV
 from deploy_support import DEPLOY, H2, lock_digest
 
 from reflex.crypto import scram
@@ -301,6 +302,7 @@ def test_db_service_initdb_migrate_and_restart_without_gosu(db_image, reflex_ima
             "/tmp:size=16m,mode=1777",
             "-e",
             "REFLEX_TEST_AGENT_NAME=reflex-test-01",
+            *(arg for k, v in REQUIRED_SITE_ENV.items() for arg in ("-e", f"{k}={v}")),
             "-v",
             f"{migsec}:/run/secrets:ro",
             reflex_image,
